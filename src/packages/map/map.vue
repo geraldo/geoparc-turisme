@@ -508,6 +508,11 @@
             view.setZoom(view.getZoom()-0.01);
         }
       }
+
+      const renderCustomMenus = map.get("renderCustomMenus");
+      if (typeof renderCustomMenus === "function") {
+        renderCustomMenus();
+      }
     }
   }
 
@@ -565,6 +570,9 @@
 
         mousePosition: null,
         rasterLayer: null,
+
+        museosMenuData: null,
+        rutasMenuData: null,
 
         baseLayerOrto: new TileLayer({
           title: 'Ortofoto (by ICGC)',
@@ -1292,245 +1300,6 @@
           }
         });
 
-        function showPopupPoi(coords, feature) {
-          pageData.selectedFeature = feature.get("id");
-
-          let title = feature.get('nom_' + pageData.lang),
-              description = feature.get('descripcio_' + pageData.lang),
-              foto = feature.get('imatge_1'),
-              autor = feature.get('imatge1_autor'),
-              web = feature.get('web_' + pageData.lang);
-
-          let htmlStr = '<div class="padding"><h2>' + title + '</h2>';
-          htmlStr += description ? '<p>' + description + '</p>' : '';
-          htmlStr += '<p>';
-          htmlStr += web ? '<a class="button" target="_blank" href="' + web + '">' + i18next.t("dtRuta.link") + '</a>' : '';
-
-          // google maps button
-          let geom = feature.getGeometry().flatCoordinates;
-          let lonlat = toLonLat(geom);
-          //console.log(geom, lonlat);
-          htmlStr += ' <span class="coords"><a class="button" target="_blank" href="https://maps.google.com/?q=' + lonlat[1] + ',' + lonlat[0] + '"><i class="fa fa-map-marker"></i> ' + i18next.t("dtRuta.gmaps") + '</a></span></p>';
-
-          htmlStr += foto ? '<img src="fotos/' + foto + '"/>' : '';
-          htmlStr += autor ? '<p class="autor">' + i18next.t("dtRuta.autor") + ': ' + autor + '</p>' : '';
-          htmlStr += '</div>';
-          pageData.popup.show(coords, htmlStr);
-          pageData.tooltip.hide();
-        }
-
-        function showPopupPoiById(id) {
-          if (Number.isInteger(parseInt(id))) {
-
-            // get geojson for this POI num
-            $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&visible=true&id="+id, function() {})
-            .done(function(data) {
-
-              data.features.forEach(function(feature) {
-                if (feature.id == id) {
-                  let format = new GeoJSON();
-                  showPopupPoi(feature.geometry.coordinates, format.readFeature(feature));
-                  pageData.map.getView().animate({
-                    zoom: 15, 
-                    center: fromLonLat(feature.geometry.coordinates), 
-                    duration: 2000
-                  });
-                }
-              });
-            });
-          }
-          else {
-            console.log("no POI with id ", id);
-          }
-        }
-
-        function showPopupRuta(feature, props, coord) {
-          let title = props['georuta_2_' + pageData.lang],
-              description = props['descripcio_' + pageData.lang],
-              foto = props['imatge_1'],
-              autor = props['imatge_1_autor'],
-              distancia = props['distancia_km'] + " km",
-              desnivel = props['desnivell_m'],
-              tipologia = props['tipologia_' + pageData.lang],
-              modalidad = props['modalitat_' + pageData.lang],
-              dificultad = props['dificultat_' + pageData.lang],
-              web = props['web_' + pageData.lang];
-
-          let htmlStr = '<div class="padding"><h2>' + title + '</h2>';
-          htmlStr += description ? '<p>' + description + '</p>' : '';
-          htmlStr += web ? '<p><a class="button" target="_blank" href="' + web + '">' + i18next.t("dtRuta.link") + '</a>' : '<p>';
-
-          // google maps button
-          /*let geom = feature.getGeometry().getExtent();
-          let lng = geom[0] + (geom[2]-geom[0])/2;
-          let lat = geom[1] + (geom[3]-geom[1])/2;
-          let center = toLonLat([lng, lat]);
-          console.log(geom, center);
-          htmlStr += '<a class="button" target="_blank" href="https://maps.google.com/?q=' + center[1] + ',' + center[0] + '">' + i18next.t("dtRuta.gmaps") + '</a> ';*/
-
-          // gpx kml button
-          let tipo = props['modalitat_cat'];
-          if (tipo.indexOf("a peu") > -1) {
-            htmlStr += ' <span class="coords">';
-            htmlStr += i18next.t("dtRuta.download") + ": ";
-            htmlStr += '<a class="button" href="downloads/' + props['georuta_2_cat'] + '.gpx" download>' + i18next.t("dtRuta.gpx") + '</a> ';
-            htmlStr += ' <a class="button" href="downloads/' + props['georuta_2_cat'] + '.kml" download>' + i18next.t("dtRuta.kml") + '</a></span>';
-          }
-
-          htmlStr += '</p> ';
-          htmlStr += foto ? '<img src="fotos/' + foto + '"/>' : '';
-          htmlStr += autor ? '<p class="autor">' + i18next.t("dtRuta.autor") + ': ' + autor + '</p>' : '';
-          htmlStr += distancia ? '<p>' + i18next.t("dtRuta.distancia") + ': ' + distancia + '</br>' : '';
-          htmlStr += desnivel ? i18next.t("dtRuta.desnivell") + ': ' + desnivel + '</br>' : '';
-          htmlStr += tipologia ? i18next.t("dtRuta.tipologia") + ': ' + tipologia + '</br>' : '';
-          htmlStr += modalidad ? i18next.t("dtRuta.modalitat") + ': ' + modalidad + '</br>' : '';
-          htmlStr += dificultad ? i18next.t("dtRuta.dificultat") + ': ' + dificultad + '</p>' : '';
-          htmlStr += '</div>';
-          pageData.popup.show(coord, htmlStr);
-          pageData.tooltip.hide();
-
-          // zoom to ruta
-          const format = new GeoJSON();
-          const f = format.readFeature(feature, {
-            dataProjection: 'EPSG:4326',
-            featureProjection: 'EPSG:3857'
-          });          
-          pageData.map.getView().fit(f.getGeometry(), {
-            easing: easeOut,
-            duration: 2000,
-            padding: [100, 100, 100, 100]
-          });
-        }
-
-        function showPopupRutaById(id) {
-          // get georuta by id
-          $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true&id=" + id, function() {})
-          .done(function(data) {
-
-            data.features.forEach(function(feature) {
-              let coord = feature.geometry.coordinates[0][0];
-              let xy = fromLonLat(coord);
-              showPopupRuta(feature, feature.properties, xy);
-            });
-          });
-        }
-
-        function showPopupRutaInteractive(poiNum=null) {
-          // get interactive "Georuta 6" (for now only number 6, but easy to activate for others)
-          $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true", function() {})
-          .done(function(data) {
-
-            data.features.forEach(function(feature) {
-
-              if (feature.properties.georuta_cat === "Georuta 6") {
-
-                let point = pageData.map.getPixelFromCoordinate(fromLonLat(feature.geometry.coordinates[0][0]));
-
-                if (point) {
-
-                  let html = '<div class="accordion" id="windowPdf">';
-
-                  html += '<h2 id="P0" class="accordion-header"><i class="fa fa-caret-up" aria-hidden="true"></i>' + i18next.t("dtRuta.intro") + '</h2>';
-                  html += '<div class="accordion-content">' + feature.properties['descripcio_' + pageData.lang] + '<button id="exportPdf" class="dt-button buttons-pdf buttons-html5" type="button"><span>' + i18next.t("dtRuta.pdf") + '</span></button>' + '</div>';
-
-                  // get POIs from this georuta
-                  $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true", function() {})
-                  .done(function(data) {
-
-                    let fs = [];
-                    data.features.forEach(function(f) {
-                      //if (f.properties.nom_ruta_cat === "Georuta 6") {
-                      if (f.properties.num_ruta === "6") {
-                        fs.push(f);
-                      }
-                    });
-
-                    // sort by name to order POIs shown in accordion
-                    fs.sort((f1, f2) => {
-                      const nameF1 = f1.properties['nom_' + pageData.lang].toUpperCase();
-                      const nameF2 = f2.properties['nom_' + pageData.lang].toUpperCase();
-                      if (nameF1 < nameF2) {
-                        return -1;
-                      }
-                      if (nameF1 > nameF2) {
-                        return 1;
-                      }
-                      return 0;
-                    });
-
-                    fs.forEach(function(f) {
-                      let poiNum = f.properties['nom_' + pageData.lang].split("-")[0];
-                      html += '<h2 id="' + poiNum + '" class="accordion-header"><i class="fa fa-caret-down" aria-hidden="true"></i>' + f.properties['nom_' + pageData.lang] + '</h2>';
-                      html += '<div class="accordion-content accordion-pois">' + f.properties['descripcio_' + pageData.lang] + '</div>';
-                    });
-
-                    // show popup
-                    pageData.popup.show(point, html);
-                    pageData.tooltip.hide();
-
-                    $(".accordion-header").on("click", function() {
-                      let open = false;
-                      if ($(this).next().is(":visible"))
-                        open = true;
-                      $(".accordion-content").hide();
-                      if (!open) {
-                        $(this).next().show();
-                        $(this).get(0).scrollIntoView();
-                      }
-                    });
-
-                    $('#exportPdf').click(function() {
-                      //$(".featurePopup").css("width", "1200px");
-                      //$(".featurePopup").css("max-width", "1200px");
-                      $(".accordion-content").show();
-                      $('#exportPdf').hide();
-
-                      html2pdf(document.getElementById('windowPdf'), {
-                        filename: 'Georuta6.pdf',
-                        image: { 
-                          type: 'jpeg', 
-                          quality: 0.9,
-                        },
-                        html2canvas:  {
-                          useCORS: true,
-                          scale: 1,
-                        },
-                        jsPDF: { 
-                          format: 'a4', 
-                          orientation: 'portrait', 
-                          //putOnlyUsedFonts: true 
-                        },
-                        pagebreak: {
-                          mode: ['avoid-all', 'css', 'legacy'],
-                          after: '.accordion-content'
-                        },
-                        //margin: 10
-                      });
-
-                      console.log("not");
-
-                      setTimeout(() => {
-                        console.log("done")
-                        //$(".featurePopup").css("width", "calc(100% - 200px)");
-                        //$(".featurePopup").css("max-width", "860px");
-                        $(".accordion-content").hide();
-                        $(".accordion-header#P0").next().show();
-                        $('#exportPdf').show();
-                      }, 1000);
-                    });
-
-                    if (poiNum) {
-                      $(".accordion-content").hide();
-                      $(".accordion-header#"+poiNum).next().show();
-                      $(".accordion-header#"+poiNum).get(0).scrollIntoView();
-                    }
-                  });
-                }
-              }
-            });
-          });
-        }
-
         pageData.map.on('pointerdrag', function(evt) {
           pageData.geoDraw.setActive(false);
           $("#ol-geoBtn").addClass("ol-geolocation-false");
@@ -1554,13 +1323,254 @@
         /*
          * Pois Menu
          *****************************************/
-        //appendRutasMenu();
-        appendPoisMenu();
+        //appendPoisMenu();
+      }
+
+      function showPopupPoi(coords, feature) {
+        pageData.selectedFeature = feature.get("id");
+
+        let title = feature.get('nom_' + pageData.lang),
+            description = feature.get('descripcio_' + pageData.lang),
+            foto = feature.get('imatge_1'),
+            autor = feature.get('imatge1_autor'),
+            web = feature.get('web_' + pageData.lang);
+
+        let htmlStr = '<div class="padding"><h2>' + title + '</h2>';
+        htmlStr += description ? '<p>' + description + '</p>' : '';
+        htmlStr += '<p>';
+        htmlStr += web ? '<a class="button" target="_blank" href="' + web + '">' + i18next.t("dtRuta.link") + '</a>' : '';
+
+        // google maps button
+        let geom = feature.getGeometry().flatCoordinates;
+        let lonlat = toLonLat(geom);
+        //console.log(geom, lonlat);
+        htmlStr += ' <span class="coords"><a class="button" target="_blank" href="https://maps.google.com/?q=' + lonlat[1] + ',' + lonlat[0] + '"><i class="fa fa-map-marker"></i> ' + i18next.t("dtRuta.gmaps") + '</a></span></p>';
+
+        htmlStr += foto ? '<img src="fotos/' + foto + '"/>' : '';
+        htmlStr += autor ? '<p class="autor">' + i18next.t("dtRuta.autor") + ': ' + autor + '</p>' : '';
+        htmlStr += '</div>';
+        pageData.popup.show(coords, htmlStr);
+        pageData.tooltip.hide();
+      }
+
+      function showPopupPoiById(id) {
+        if (Number.isInteger(parseInt(id))) {
+
+          // get geojson for this POI num
+          $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&visible=true&id="+id, function() {})
+          .done(function(data) {
+
+            data.features.forEach(function(feature) {
+              if (feature.id == id) {
+                let format = new GeoJSON();
+                showPopupPoi(feature.geometry.coordinates, format.readFeature(feature));
+                pageData.map.getView().animate({
+                  zoom: 15, 
+                  center: fromLonLat(feature.geometry.coordinates), 
+                  duration: 2000
+                });
+              }
+            });
+          });
+        }
+        else {
+          console.log("no POI with id ", id);
+        }
+      }
+
+      function showPopupRuta(feature, props, coord) {
+        let title = props['georuta_2_' + pageData.lang],
+            description = props['descripcio_' + pageData.lang],
+            foto = props['imatge_1'],
+            autor = props['imatge_1_autor'],
+            distancia = props['distancia_km'] + " km",
+            desnivel = props['desnivell_m'],
+            tipologia = props['tipologia_' + pageData.lang],
+            modalidad = props['modalitat_' + pageData.lang],
+            dificultad = props['dificultat_' + pageData.lang],
+            web = props['web_' + pageData.lang];
+
+        let htmlStr = '<div class="padding"><h2>' + title + '</h2>';
+        htmlStr += description ? '<p>' + description + '</p>' : '';
+        htmlStr += web ? '<p><a class="button" target="_blank" href="' + web + '">' + i18next.t("dtRuta.link") + '</a>' : '<p>';
+
+        // google maps button
+        /*let geom = feature.getGeometry().getExtent();
+        let lng = geom[0] + (geom[2]-geom[0])/2;
+        let lat = geom[1] + (geom[3]-geom[1])/2;
+        let center = toLonLat([lng, lat]);
+        console.log(geom, center);
+        htmlStr += '<a class="button" target="_blank" href="https://maps.google.com/?q=' + center[1] + ',' + center[0] + '">' + i18next.t("dtRuta.gmaps") + '</a> ';*/
+
+        // gpx kml button
+        let tipo = props['modalitat_cat'];
+        if (tipo.indexOf("a peu") > -1) {
+          htmlStr += ' <span class="coords">';
+          htmlStr += i18next.t("dtRuta.download") + ": ";
+          htmlStr += '<a class="button" href="downloads/' + props['georuta_2_cat'] + '.gpx" download>' + i18next.t("dtRuta.gpx") + '</a> ';
+          htmlStr += ' <a class="button" href="downloads/' + props['georuta_2_cat'] + '.kml" download>' + i18next.t("dtRuta.kml") + '</a></span>';
+        }
+
+        htmlStr += '</p> ';
+        htmlStr += foto ? '<img src="fotos/' + foto + '"/>' : '';
+        htmlStr += autor ? '<p class="autor">' + i18next.t("dtRuta.autor") + ': ' + autor + '</p>' : '';
+        htmlStr += distancia ? '<p>' + i18next.t("dtRuta.distancia") + ': ' + distancia + '</br>' : '';
+        htmlStr += desnivel ? i18next.t("dtRuta.desnivell") + ': ' + desnivel + '</br>' : '';
+        htmlStr += tipologia ? i18next.t("dtRuta.tipologia") + ': ' + tipologia + '</br>' : '';
+        htmlStr += modalidad ? i18next.t("dtRuta.modalitat") + ': ' + modalidad + '</br>' : '';
+        htmlStr += dificultad ? i18next.t("dtRuta.dificultat") + ': ' + dificultad + '</p>' : '';
+        htmlStr += '</div>';
+        pageData.popup.show(coord, htmlStr);
+        pageData.tooltip.hide();
+
+        // zoom to ruta
+        const format = new GeoJSON();
+        const f = format.readFeature(feature, {
+          dataProjection: 'EPSG:4326',
+          featureProjection: 'EPSG:3857'
+        });          
+        pageData.map.getView().fit(f.getGeometry(), {
+          easing: easeOut,
+          duration: 2000,
+          padding: [100, 100, 100, 100]
+        });
+      }
+
+      function showPopupRutaById(id) {
+        // get georuta by id
+        $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true&id=" + id, function() {})
+        .done(function(data) {
+
+          data.features.forEach(function(feature) {
+            let coord = feature.geometry.coordinates[0][0];
+            let xy = fromLonLat(coord);
+            showPopupRuta(feature, feature.properties, xy);
+          });
+        });
+      }
+
+      function showPopupRutaInteractive(poiNum=null) {
+        // get interactive "Georuta 6" (for now only number 6, but easy to activate for others)
+        $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true", function() {})
+        .done(function(data) {
+
+          data.features.forEach(function(feature) {
+
+            if (feature.properties.georuta_cat === "Georuta 6") {
+
+              let point = pageData.map.getPixelFromCoordinate(fromLonLat(feature.geometry.coordinates[0][0]));
+
+              if (point) {
+
+                let html = '<div class="accordion" id="windowPdf">';
+
+                html += '<h2 id="P0" class="accordion-header"><i class="fa fa-caret-up" aria-hidden="true"></i>' + i18next.t("dtRuta.intro") + '</h2>';
+                html += '<div class="accordion-content">' + feature.properties['descripcio_' + pageData.lang] + '<button id="exportPdf" class="dt-button buttons-pdf buttons-html5" type="button"><span>' + i18next.t("dtRuta.pdf") + '</span></button>' + '</div>';
+
+                // get POIs from this georuta
+                $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&limit=1000&visible=true", function() {})
+                .done(function(data) {
+
+                  let fs = [];
+                  data.features.forEach(function(f) {
+                    //if (f.properties.nom_ruta_cat === "Georuta 6") {
+                    if (f.properties.num_ruta === "6") {
+                      fs.push(f);
+                    }
+                  });
+
+                  // sort by name to order POIs shown in accordion
+                  fs.sort((f1, f2) => {
+                    const nameF1 = f1.properties['nom_' + pageData.lang].toUpperCase();
+                    const nameF2 = f2.properties['nom_' + pageData.lang].toUpperCase();
+                    if (nameF1 < nameF2) {
+                      return -1;
+                    }
+                    if (nameF1 > nameF2) {
+                      return 1;
+                    }
+                    return 0;
+                  });
+
+                  fs.forEach(function(f) {
+                    let poiNum = f.properties['nom_' + pageData.lang].split("-")[0];
+                    html += '<h2 id="' + poiNum + '" class="accordion-header"><i class="fa fa-caret-down" aria-hidden="true"></i>' + f.properties['nom_' + pageData.lang] + '</h2>';
+                    html += '<div class="accordion-content accordion-pois">' + f.properties['descripcio_' + pageData.lang] + '</div>';
+                  });
+
+                  // show popup
+                  pageData.popup.show(point, html);
+                  pageData.tooltip.hide();
+
+                  $(".accordion-header").on("click", function() {
+                    let open = false;
+                    if ($(this).next().is(":visible"))
+                      open = true;
+                    $(".accordion-content").hide();
+                    if (!open) {
+                      $(this).next().show();
+                      $(this).get(0).scrollIntoView();
+                    }
+                  });
+
+                  $('#exportPdf').click(function() {
+                    //$(".featurePopup").css("width", "1200px");
+                    //$(".featurePopup").css("max-width", "1200px");
+                    $(".accordion-content").show();
+                    $('#exportPdf').hide();
+
+                    html2pdf(document.getElementById('windowPdf'), {
+                      filename: 'Georuta6.pdf',
+                      image: { 
+                        type: 'jpeg', 
+                        quality: 0.9,
+                      },
+                      html2canvas:  {
+                        useCORS: true,
+                        scale: 1,
+                      },
+                      jsPDF: { 
+                        format: 'a4', 
+                        orientation: 'portrait', 
+                        //putOnlyUsedFonts: true 
+                      },
+                      pagebreak: {
+                        mode: ['avoid-all', 'css', 'legacy'],
+                        after: '.accordion-content'
+                      },
+                      //margin: 10
+                    });
+
+                    console.log("not");
+
+                    setTimeout(() => {
+                      console.log("done")
+                      //$(".featurePopup").css("width", "calc(100% - 200px)");
+                      //$(".featurePopup").css("max-width", "860px");
+                      $(".accordion-content").hide();
+                      $(".accordion-header#P0").next().show();
+                      $('#exportPdf').show();
+                    }, 1000);
+                  });
+
+                  if (poiNum) {
+                    $(".accordion-content").hide();
+                    $(".accordion-header#"+poiNum).next().show();
+                    $(".accordion-header#"+poiNum).get(0).scrollIntoView();
+                  }
+                });
+              }
+            }
+          });
+        });
       }
 
       function appendPoisMenu() {
 
         console.log("menu");
+
+        $("._museos").remove();
+        $("._rutes").remove();
 
         let html = '<div class="layer-switcher _museos"><ul><li class="group layer-switcher-fold layer-switcher-close"><button></button><label for="museos-title"><i class="fa fa-eye"></i> ' + i18next.t('gui.windowTablePoisTitle') + '</label></li>';
 
@@ -1583,6 +1593,9 @@
             $("._museos .poiLayer").bind("click", function() {
               console.log("poi", $(this).data("id"));
               showPopupPoiById($(this).data("id"));
+              if (window.mobilecheck()) {
+                closeLayersWindow();
+              }
             });
 
             // fold group
@@ -1628,6 +1641,9 @@
             $("._rutes .poiLayer").bind("click", function() {
               console.log("ruta", $(this).data("id"));
               showPopupRutaById($(this).data("id"));
+              if (window.mobilecheck()) {
+                closeLayersWindow();
+              }
             });
 
             // fold group
@@ -1648,6 +1664,107 @@
 
             checkInitial();
           });
+      }
+
+      function fetchAndRenderCustomMenus() {
+        const poisReq = $.getJSON(
+          "https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" +
+          pageData.qgisProjectFile + "&visible=true&tipus_cat=centre_interpretacio&limit=100&sortby=ordre"
+        );
+        const rutasReq = $.getJSON(
+          "https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" +
+          pageData.qgisProjectFile + "&visible=true&limit=100&sortby=ordre"
+        );
+
+        $.when(poisReq, rutasReq).done(function(poisRes, rutasRes) {
+          pageData.museosMenuData = poisRes[0];
+          pageData.rutasMenuData = rutasRes[0];
+          renderCustomMenus();
+          checkInitial();
+        });
+      }
+
+      function renderCustomMenus() {
+        if (!pageData.museosMenuData || !pageData.rutasMenuData) return;
+
+        // Preserve open/closed & visibility ("off") states across re-renders
+        const museosOpen = $("._museos li.group").hasClass("layer-switcher-open");
+        const museosOff = $("._museos label").hasClass("off");
+        const rutesOpen = $("._rutes li.group").hasClass("layer-switcher-open");
+        const rutesOff = $("._rutes label").hasClass("off");
+
+        $("._museos, ._rutes").remove();
+
+        const targetGroup = $(".group." + makeSafeForCSS(i18next.t("switcher.wfsGroupPoi")));
+        if (!targetGroup.length) return;
+
+        // --- 1. Museus ---
+        let museosFoldClass = museosOpen ? "layer-switcher-open" : "layer-switcher-close";
+        let museosLabelClass = museosOff ? " class='off'" : "";
+        let museosDisplay = museosOpen ? "block" : "none";
+
+        let htmlMuseos =
+          '<div class="layer-switcher _museos"><ul>' +
+          '<li class="group layer-switcher-fold ' + museosFoldClass + '">' +
+          '<button></button><label for="museos-title"' + museosLabelClass + '><i class="fa fa-eye"></i> ' +
+          i18next.t('gui.windowTablePoisTitle') + '</label></li>' +
+          "<ul style='display:" + museosDisplay + ";'>";
+
+        pageData.museosMenuData.features.forEach(function(feature) {
+          const name = feature.properties["nom_" + pageData.lang];
+          htmlMuseos += "<li class='poiLayer' data-id='" + feature.id + "'>" + name + "</li>";
+        });
+        htmlMuseos += "</ul></ul></div>";
+        targetGroup.append(htmlMuseos);
+
+        $("._museos .poiLayer").on("click", function() {
+          showPopupPoiById($(this).data("id"));
+        });
+        $("._museos button").on("click", function() {
+          $(this).parent().next().toggle();
+          $(this).parent().toggleClass("layer-switcher-close layer-switcher-open");
+        });
+        if (!window.mobilecheck()) {
+          $("._museos .fa-eye").on("click", function() {
+            pageData.map.getView().setZoom(pageData.map.getView().getZoom() + 0.01);
+            $(this).parent().toggleClass("off");
+          });
+        }
+
+        // --- 2. Rutes recomanades ---
+        let rutesFoldClass = rutesOpen ? "layer-switcher-open" : "layer-switcher-close";
+        let rutesLabelClass = rutesOff ? " class='off'" : "";
+        let rutesDisplay = rutesOpen ? "block" : "none";
+
+        let htmlRutas =
+          '<div class="layer-switcher _rutes"><ul>' +
+          '<li class="group layer-switcher-fold ' + rutesFoldClass + '">' +
+          '<button></button><label for="rutas-title"' + rutesLabelClass + '><i class="fa fa-eye"></i> ' +
+          i18next.t('gui.windowTableRutasTitle') + '</label></li>' +
+          "<ul style='display:" + rutesDisplay + ";'>";
+
+        pageData.rutasMenuData.features.forEach(function(feature) {
+          const name = feature.properties["georuta_2_" + pageData.lang];
+          htmlRutas += "<li class='poiLayer' data-id='" + feature.id + "'>" + name + "</li>";
+        });
+        htmlRutas += "</ul></ul></div>";
+        targetGroup.append(htmlRutas);
+
+        $("._rutes .poiLayer").on("click", function() {
+          showPopupRutaById($(this).data("id"));
+        });
+        $("._rutes button").on("click", function() {
+          $(this).parent().next().toggle();
+          $(this).parent().toggleClass("layer-switcher-close layer-switcher-open");
+        });
+        if (!window.mobilecheck()) {
+          $("._rutes .fa-eye").on("click", function() {
+            pageData.rutasLayers.forEach(function(ruta) {
+              ruta.setVisible(!ruta.getVisible()); // Note: OL uses getVisible(), not isVisible()
+            });
+            $(this).parent().toggleClass("off");
+          });
+        }
       }
 
       function checkInitial() {
@@ -2071,11 +2188,15 @@
 
                 translateContent();
                 appendPoisMenu();
+                renderCustomMenus();
               });
             });
 
             initMap(data);
+            pageData.map.set("renderCustomMenus", renderCustomMenus);
             initMenu();
+            fetchAndRenderCustomMenus();
+            appendPoisMenu();
             pageData.windowLayers.show();
             initDtPois();
             //initDtRutes();
