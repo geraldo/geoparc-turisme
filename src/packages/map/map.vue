@@ -127,7 +127,8 @@
     "Tren dels Llacs": "tren_dels_llacs",
     "Altres rutes": "altres_rutes",
     "El Cinquè Llac": "el_cinque_llac",
-    "Georuta": "Georuta"
+    "Georuta": "Georuta",
+    "ruta_aquatica": "ruta_aquatica"
   };
   const nonClusterIds = [119, 5, 38, 43, 49, 59, 68, 87, 98, 105, 110, 118, 127, 144];
   //const museosIds = [290, 291, 5, 98, 99, 106, 105, 110, 118, 121, 125, 136, 137, 147, 144, 167, 38, 43, 292, 49, 53, 54, 55, 59, 68, 87];
@@ -579,9 +580,9 @@
           type: 'base',
           visible: false,
           source: new TileWMS({
-            url: 'https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms',
+            url: 'https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wms?',
             params: {
-              'LAYERS': 'ortofoto_color_provisional',
+              'LAYERS': 'orto',
               'VERSION': '1.1.1'
             },
             attributions: 'Institut Cartogràfic i Geològic de Catalunya CC-BY-SA-3',
@@ -594,9 +595,9 @@
           type: 'base',
           visible: true,
           source: new TileWMS({
-            url: 'https://geoserveis.icgc.cat/servei/catalunya/topografia-territorial/wmsservice?',
+            url: 'https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wms?',
             params: {
-              'LAYERS': 'topografia-territorial', 
+              'LAYERS': 'topografic', 
               'VERSION': '1.1.1'
             },
             attributions: 'Institut Cartogràfic i Geològic de Catalunya CC-BY-SA-4',
@@ -1849,6 +1850,7 @@
       }
 
       function rutaStyleFunction(feature, resolution) {
+        console.log(feature.get('tipologia_cat'));
         if ($("._rutes label").hasClass("off")) {
           // hide rutes
           return null;
