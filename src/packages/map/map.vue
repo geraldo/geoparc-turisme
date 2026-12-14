@@ -313,7 +313,6 @@
           input.checked = lyr.getVisible();
           input.indeterminate = lyr.get('indeterminate');
           input.onchange = function (e) {
-            console.log(e.target);
             if (!window.mobilecheck()) {
               if (lyrTitle !== "Punts de interès" || lyrTitle !== "Puntos de interés" || lyrTitle !== "Points of interest" || lyrTitle !== "Points d'intérêt") {
                 const target = e.target;
@@ -1320,11 +1319,6 @@
             }
           }
         });
-
-        /*
-         * Pois Menu
-         *****************************************/
-        //appendPoisMenu();
       }
 
       function showPopupPoi(coords, feature) {
@@ -1566,107 +1560,6 @@
         });
       }
 
-      function appendPoisMenu() {
-
-        console.log("menu");
-
-        $("._museos").remove();
-        $("._rutes").remove();
-
-        let html = '<div class="layer-switcher _museos"><ul><li class="group layer-switcher-fold layer-switcher-close"><button></button><label for="museos-title"><i class="fa fa-eye"></i> ' + i18next.t('gui.windowTablePoisTitle') + '</label></li>';
-
-        $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&visible=true&tipus_cat=centre_interpretacio&limit=100&sortby=ordre", function() {})
-          .done(function(data) {
-
-            html += "<ul style='display:none;'>";
-
-            data.features.forEach(function(feature) {
-              const name = feature.properties["nom_" + pageData.lang];
-              html += "<li class='poiLayer' data-id='" + feature.id + "'>" + name + "</li>";
-            });
-
-            html += "</ul></ul></div>";
-            //$("#windowLayers .content").prepend(html);
-            //$(".group._punts-de-inter__00e8s").append(html);
-            $(".group." + makeSafeForCSS(i18next.t("switcher.wfsGroupPoi"))).append(html);
-
-            // zoom to poi
-            $("._museos .poiLayer").bind("click", function() {
-              console.log("poi", $(this).data("id"));
-              showPopupPoiById($(this).data("id"));
-              if (window.mobilecheck()) {
-                closeLayersWindow();
-              }
-            });
-
-            // fold group
-            $("._museos button").bind("click", function() {
-              $(this).parent().next().toggle();
-              $(this).parent().toggleClass("layer-switcher-close").toggleClass("layer-switcher-open");
-            });
-
-            // show/hide group
-            if (!window.mobilecheck()) {
-              $("._museos .fa-eye").bind("click", function() {
-                //pageData.poisLayer.getSource().changed();
-                pageData.map.getView().setZoom(pageData.map.getView().getZoom()+0.01);
-                $(this).parent().toggleClass("off");
-              });
-            }
-          });
-
-          appendRutasMenu();
-      }
-
-      function appendRutasMenu() {
-
-        let html = '<div class="layer-switcher _rutes"><ul><li class="group layer-switcher-fold layer-switcher-close"><button></button><label for="rutas-title"><i class="fa fa-eye"></i> ' + i18next.t('gui.windowTableRutasTitle') + '</label></li>';
-
-        $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/Rutes recomanades/items.json?MAP=" + pageData.qgisProjectFile + "&visible=true&limit=100&sortby=ordre", function() {})
-          .done(function(data) {
-
-            html += "<ul style='display:none;'>";
-
-            data.features.forEach(function(feature) {
-              const name = feature.properties["georuta_2_" + pageData.lang];
-              html += "<li class='poiLayer' data-id='" + feature.id + "'>" + name + "</li>";
-            });
-
-            html += "</ul></ul></div>";
-            //html += "<script>function togglePoi() {}<script>"
-            //$("#windowLayers .content").prepend(html);
-            //$(".group._punts-de-inter__00e8s").append(html);
-            $(".group." + makeSafeForCSS(i18next.t("switcher.wfsGroupPoi"))).append(html);
-
-            // zoom to ruta
-            $("._rutes .poiLayer").bind("click", function() {
-              console.log("ruta", $(this).data("id"));
-              showPopupRutaById($(this).data("id"));
-              if (window.mobilecheck()) {
-                closeLayersWindow();
-              }
-            });
-
-            // fold group
-            $("._rutes button").bind("click", function() {
-              $(this).parent().next().toggle();
-              $(this).parent().toggleClass("layer-switcher-close").toggleClass("layer-switcher-open");
-            });
-
-            // show/hide group
-            if (!window.mobilecheck()) {
-              $("._rutes .fa-eye").bind("click", function() {
-                pageData.rutasLayers.forEach(function(ruta) {
-                  ruta.setVisible(!ruta.isVisible());
-                });
-                $(this).parent().toggleClass("off");
-              });
-            }
-
-            checkInitial();
-          });
-      }
-
       function fetchAndRenderCustomMenus() {
         const poisReq = $.getJSON(
           "https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" +
@@ -1720,6 +1613,9 @@
 
         $("._museos .poiLayer").on("click", function() {
           showPopupPoiById($(this).data("id"));
+          if (window.mobilecheck()) {
+            closeLayersWindow();
+          }
         });
         $("._museos button").on("click", function() {
           $(this).parent().next().toggle();
@@ -1753,6 +1649,9 @@
 
         $("._rutes .poiLayer").on("click", function() {
           showPopupRutaById($(this).data("id"));
+          if (window.mobilecheck()) {
+            closeLayersWindow();
+          }
         });
         $("._rutes button").on("click", function() {
           $(this).parent().next().toggle();
@@ -1850,7 +1749,6 @@
       }
 
       function rutaStyleFunction(feature, resolution) {
-        console.log(feature.get('tipologia_cat'));
         if ($("._rutes label").hasClass("off")) {
           // hide rutes
           return null;
@@ -2189,7 +2087,6 @@
                 //console.log(i18next.language, Cookies.get('lang'));
 
                 translateContent();
-                appendPoisMenu();
                 renderCustomMenus();
               });
             });
@@ -2198,7 +2095,6 @@
             pageData.map.set("renderCustomMenus", renderCustomMenus);
             initMenu();
             fetchAndRenderCustomMenus();
-            appendPoisMenu();
             pageData.windowLayers.show();
             initDtPois();
             //initDtRutes();
