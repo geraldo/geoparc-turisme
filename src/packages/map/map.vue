@@ -1360,7 +1360,7 @@
                 let format = new GeoJSON();
                 showPopupPoi(feature.geometry.coordinates, format.readFeature(feature));
                 pageData.map.getView().animate({
-                  zoom: 15, 
+                  zoom: 18, 
                   center: fromLonLat(feature.geometry.coordinates), 
                   duration: 2000
                 });
@@ -2224,7 +2224,7 @@
           $("#datatable-pois").on("click", ".link", function() {
             $(".tableWindow").hide();
             //console.log($(this).data("coords"));
-            pageData.map.getView().animate({zoom: 15, center: fromLonLat($(this).data("coords")), duration: 2000});
+            pageData.map.getView().animate({zoom: 18, center: fromLonLat($(this).data("coords")), duration: 2000});
           });
         });
       }
