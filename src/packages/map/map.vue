@@ -1331,7 +1331,7 @@
             web = feature.get('web_' + pageData.lang);
 
         let htmlStr = '<div class="padding"><h2>' + title + '</h2>';
-        htmlStr += description ? '<p>' + description + '</p>' : '';
+
         htmlStr += '<p>';
         htmlStr += web ? '<a class="button" target="_blank" href="' + web + '">' + i18next.t("dtRuta.link") + '</a>' : '';
 
@@ -1341,6 +1341,7 @@
         //console.log(geom, lonlat);
         htmlStr += ' <span class="coords"><a class="button" target="_blank" href="https://maps.google.com/?q=' + lonlat[1] + ',' + lonlat[0] + '"><i class="fa fa-map-marker"></i> ' + i18next.t("dtRuta.gmaps") + '</a></span></p>';
 
+        htmlStr += description ? '<p class="desc">' + description + '</p>' : '';
         htmlStr += foto ? '<img src="fotos/' + foto + '"/>' : '';
         htmlStr += autor ? '<p class="autor">' + i18next.t("dtRuta.autor") + ': ' + autor + '</p>' : '';
         htmlStr += '</div>';
