@@ -1754,7 +1754,7 @@
           return null;
         }
 
-        if (feature.get('tipologia_cat') === 'Georuta') {
+        if (feature.get('tipologia_cat') === 'Georuta' && feature.get('modalitat_cat') === 'en cotxe') {
           return new Style({
             stroke: new Stroke({
               color: '#cd3a37',
@@ -1763,10 +1763,19 @@
             })
           });
         }
+        else if (feature.get('tipologia_cat') === 'Georuta' && (feature.get('modalitat_cat') === 'a peu' || feature.get('modalitat_cat') === 'a peu o en bicicleta')) {
+          return new Style({
+            stroke: new Stroke({
+              color: '#ff8500',
+              lineDash: [4,4],
+              width: 3
+            })
+          });
+        }
         else if (feature.get('tipologia_cat') === 'El Cinquè Llac') {
           return new Style({
             stroke: new Stroke({
-              color: '#0019ff',
+              color: '#ff8500',
               lineDash: [6,6],
               width: 3
             })
