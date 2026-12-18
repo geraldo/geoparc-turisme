@@ -713,10 +713,12 @@
         iconLayer: null,
         iconPoint: null,
         tooltip: new Popup({
-          className: "featureTooltip"
+          className: "featureTooltip",
+          autoPan: false
         }),
         popup: new Popup({
-          className: "featurePopup"
+          className: "featurePopup",
+          autoPan: false // Prevents ol-popup from overriding your center animation on small screens
         }),
 
         // LineString to store the different geolocation positions. This LineString is time aware.
@@ -1160,144 +1162,109 @@
          * Click to zoom or show popup
          *****************************************/
         pageData.map.on('click', function(evt) {
-          // zoom to rutas
-          pageData.map.forEachFeatureAtPixel(evt.pixel, function (feature) {
-            pageData.map.getView().fit(feature.getGeometry().getExtent(), {
-              easing: easeOut,
-              duration: 2000
-            });
-            return true;
-          }, {
-            layerFilter: function(layer) {
-              return pageData.rutasLayers.includes(layer);
-            },
-            hitTolerance: 5
-          });
+          const view = pageData.map.getView();
 
-          // cluster and pois
-          let feature = pageData.map.forEachFeatureAtPixel(evt.pixel, function(feature) {
-            return feature;
-          }, {
-            hitTolerance: 5
-          });
-
-          if (feature) {
-            //if (feature.get("cluster") && pageData.map.getView().getZoom() < pageData.map.getView().getMaxZoom()) {
-            if (feature.get("cluster")) {
-
-              // marker or cluster -> zoom to area
-              /*pageData.map.getView().animate({
-                zoom: pageData.map.getView().getZoom()+2, 
-                center: evt.coordinate
-              });*/
-
-              pageData.poisLayer.getFeatures(evt.pixel).then((features) => {
-                if (features.length > 0) {
-                  const clusterMembers = features[0].get('features');
-                  if (clusterMembers.length > 1) {
-                    // Calculate the extent of the cluster members.
-                    const extent = createEmpty();
-                    clusterMembers.forEach((feature) =>
-                      extend(extent, feature.getGeometry().getExtent())
-                    );
-                    const view = pageData.map.getView();
-                    const resolution = view.getResolution();
-
-                    if (view.getZoom() === view.getMaxZoom() || (getWidth(extent) < resolution && getHeight(extent) < resolution)) {
-                      // Show an expanded view of the cluster members.
-                      pageData.clickFeature = features[0];
-                      pageData.clickResolution = resolution;
-                      pageData.clusterCircles.setStyle(clusterCircleStyle);
-                    } 
-                    else {
-                      // Zoom to the extent of the cluster members.
-                      view.fit(extent, {duration: 1000, padding: [50, 50, 50, 50]});
-                    }
-
-                    pageData.popup.hide();
-                  }
-                }
-              });
+          // 1. Check POI layers FIRST (so tapping a POI on top of a route doesn't trigger route zoom)
+          const clickedPoi = pageData.map.forEachFeatureAtPixel(
+            evt.pixel,
+            (feat, layer) => ({ feat, layer }),
+            {
+              layerFilter: (layer) =>
+                pageData.poisLayer === layer ||
+                pageData.nonClusterLayers.includes(layer) ||
+                pageData.clusterCircles === layer,
+              hitTolerance: 5
             }
-            else {
-              // popup
-              if (pageData.map.hasFeatureAtPixel(evt.pixel, {
-                layerFilter: function(layer) {
-                  return pageData.poisLayer === layer || pageData.nonClusterLayers.includes(layer) || pageData.clusterCircles === layer;
-                },
-                hitTolerance: 5
-              })) {
+          );
 
-                if (nonClusterIds.includes(feature.get("id"))) {
-                  // epicentre
-                  showPopupPoi(evt.coordinate, feature);
-                }
-                else {
-                  // resto
-                  pageData.poisLayer.getFeatures(evt.pixel).then((features) => {
-                    if (features[0] !== hoverFeature) {
-                      hoverFeature = features[0];
-                      pageData.popup.hide();
-                      pageData.selectedFeature = null;
-                    }
-                    if (features.length > 0) {
-                      let feature = null;
-                      if (hoverFeature.get('spiderfied')) {
-                        feature = pageData.vectorSource.getClosestFeatureToCoordinate(
-                          evt.coordinate,
-                          (feature) => hoverFeature.get("features").includes(feature)
-                        );
-                      }
-                      else if (!hoverFeature.get('cluster')) {
-                        feature = hoverFeature.get("features")[0];
-                      }
-                      else {
-                        pageData.popup.hide();
-                        pageData.selectedFeature = null;
-                        return true;
-                      }
+          if (clickedPoi) {
+            const { feat } = clickedPoi;
 
-                      if (feature.get('num_ruta') === '6') {
-                        let poiNum = feature.get('nom_' + pageData.lang).split("-")[0];
-                        showPopupRutaInteractive(poiNum);
-                      }
-                      else {
-                        const view = pageData.map.getView();
-                        view.animate({
-                          duration: 500,
-                          //zoom: view.getZoom()+0.1
-                          zoom: 14.1
-                        });
-                        view.animate({
-                          duration: 500,
-                          //zoom: view.getZoom()+0.1
-                          zoom: 14
-                        });
-                        showPopupPoi(evt.coordinate, feature);
-                      }
-                    }
-                  });
+            // Case A: Clicked a multi-feature cluster
+            if (feat.get('cluster')) {
+              const clusterMembers = feat.get('features');
+              if (clusterMembers && clusterMembers.length > 1) {
+                const extent = createEmpty();
+                clusterMembers.forEach((member) =>
+                  extend(extent, member.getGeometry().getExtent())
+                );
+                const resolution = view.getResolution();
+
+                view.cancelAnimations();
+                if (
+                  view.getZoom() === view.getMaxZoom() ||
+                  (getWidth(extent) < resolution && getHeight(extent) < resolution)
+                ) {
+                  // Expand overlapping cluster members (spiderfy)
+                  pageData.clickFeature = feat;
+                  pageData.clickResolution = resolution;
+                  pageData.clusterCircles.setStyle(clusterCircleStyle);
+                } else {
+                  view.fit(extent, { duration: 800, padding: [50, 50, 50, 50] });
                 }
-              }
-              else if (pageData.map.hasFeatureAtPixel(evt.pixel, {
-                layerFilter: function(layer) {
-                  return pageData.rutasLayers.includes(layer);
-                },
-                hitTolerance: 5
-              })) {
-                if (feature.get('georuta_2_cat') === 'Georuta 6')
-                  showPopupRutaInteractive();
-                else
-                  showPopupRuta(feature, feature.values_, evt.coordinate);
-              }
-              else {
                 pageData.popup.hide();
               }
+              return;
             }
+
+            // Case B: Non-clustered POI (e.g., Epicentre)
+            if (nonClusterIds.includes(feat.get('id'))) {
+              const poiCoords = feat.getGeometry().getCoordinates();
+              centerAndOpenPoi(poiCoords, feat);
+              return;
+            }
+
+            // Case C: Single POI inside cluster layer or spiderfied circle
+            let targetFeature = null;
+            if (feat.get('spiderfied')) {
+              targetFeature = pageData.vectorSource.getClosestFeatureToCoordinate(
+                evt.coordinate,
+                (f) => feat.get('features').includes(f)
+              );
+            } else if (feat.get('features') && feat.get('features').length > 0) {
+              targetFeature = feat.get('features')[0];
+            }
+
+            if (!targetFeature) {
+              pageData.popup.hide();
+              pageData.selectedFeature = null;
+              return;
+            }
+
+            if (targetFeature.get('num_ruta') === '6') {
+              const poiNum = targetFeature.get('nom_' + pageData.lang).split('-')[0];
+              showPopupRutaInteractive(poiNum);
+            } else {
+              // Use spiderfied or actual POI coordinates rather than raw finger tap coordinate
+              const poiCoords = targetFeature.getGeometry().getCoordinates();
+              centerAndOpenPoi(poiCoords, targetFeature);
+            }
+            return;
           }
-          else {
-            pageData.popup.hide();
+
+          // 2. Only check Route layers if NO POI was clicked
+          const clickedRuta = pageData.map.forEachFeatureAtPixel(
+            evt.pixel,
+            (feat) => feat,
+            {
+              layerFilter: (layer) => pageData.rutasLayers.includes(layer),
+              hitTolerance: 5
+            }
+          );
+
+          if (clickedRuta) {
+            view.cancelAnimations();
+            if (clickedRuta.get('georuta_2_cat') === 'Georuta 6') {
+              showPopupRutaInteractive();
+            } else {
+              // showPopupRuta already handles fitting to the route geometry
+              showPopupRuta(clickedRuta, clickedRuta.getProperties(), evt.coordinate);
+            }
+            return;
           }
+
+          // 3. Clicked empty map space
+          pageData.popup.hide();
         });
 
         pageData.map.on('pointerdrag', function(evt) {
@@ -1318,6 +1285,27 @@
               document.getElementById("ol-geoBtn").classList.add("ol-geolocation-false");
             }
           }
+        });
+      }
+
+      function centerAndOpenPoi(coords, feature) {
+        const view = pageData.map.getView();
+        view.cancelAnimations();
+
+        // Keep user's current zoom if they are already zoomed in closer than 14
+        const targetZoom = Math.max(view.getZoom(), 14);
+
+        showPopupPoi(coords, feature);
+        // Refresh POI layer style so the red highlight ring updates immediately without a fake zoom bounce
+        if (pageData.poisLayer) {
+          pageData.poisLayer.changed();
+        }
+
+        view.animate({
+          center: coords,
+          zoom: targetZoom,
+          duration: 500,
+          easing: easeOut
         });
       }
 
@@ -1351,26 +1339,32 @@
 
       function showPopupPoiById(id) {
         if (Number.isInteger(parseInt(id))) {
+          $.getJSON(
+            "https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" +
+              pageData.qgisProjectFile +
+              "&visible=true&id=" +
+              id
+          ).done(function(data) {
+            data.features.forEach(function(rawFeature) {
+              if (rawFeature.id == id) {
+                const format = new GeoJSON();
+                const olFeature = format.readFeature(rawFeature, {
+                  dataProjection: 'EPSG:4326',
+                  featureProjection: 'EPSG:3857'
+                });
+                const coords = olFeature.getGeometry().getCoordinates();
 
-          // get geojson for this POI num
-          $.getJSON("https://mapa.psig.es/qgisserver/wfs3/collections/origens_turisme/items.json?MAP=" + pageData.qgisProjectFile + "&visible=true&id="+id, function() {})
-          .done(function(data) {
-
-            data.features.forEach(function(feature) {
-              if (feature.id == id) {
-                let format = new GeoJSON();
-                showPopupPoi(feature.geometry.coordinates, format.readFeature(feature));
+                pageData.map.getView().cancelAnimations();
+                showPopupPoi(coords, olFeature);
                 pageData.map.getView().animate({
-                  zoom: 18, 
-                  center: fromLonLat(feature.geometry.coordinates), 
-                  duration: 2000
+                  zoom: 18,
+                  center: coords,
+                  duration: 1000,
+                  easing: easeOut
                 });
               }
             });
           });
-        }
-        else {
-          console.log("no POI with id ", id);
         }
       }
 

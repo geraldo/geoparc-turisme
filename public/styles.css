@@ -597,11 +597,6 @@ img.leyenda.off {
   line-height: 1;
 }
 
-.ol-popup-content p.desc {
-  max-height: 100px;
-  overflow-y: scroll;
-}
-
 .featurePopup {
   transform: none !important;
   top: 20px;
@@ -733,6 +728,8 @@ img.leyenda.off {
 
   .featurePopup .ol-popup-content {
     min-width: 100%;
+    max-height: 300px;
+    overflow-y: scroll;
   }
 
   .featurePopup img {
